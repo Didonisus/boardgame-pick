@@ -1,0 +1,486 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>오늘 뭐 하지? 보드게임 추천</title>
+<meta name="claude:search" content="인원 수, 쓸 수 있는 시간, 난이도, 하고 싶은 장르를 고르면 보드게임 한 개 또는 워밍업·메인·마무리로 이어지는 오늘의 코스를 추천해 주는 도구. 채도 높은 컬러 카드와 스티커 같은 일러스트, 큰 숫자로 된 모바일 앱 스타일 화면이고, 파티·추리·협력·전략 등 140여 개 게임이 들어 있다. 장르별 폴더 선반에서 가진 게임을 체크해 그 안에서만 고를 수도 있다. 보드게임 카페 추천기, 게임 고르기 앱 같은 느낌.">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/pretendard@1.3.9/dist/web/static/pretendard.min.css">
+<style>
+/* VOICE: 친구한테 "오늘 이거 하자" 보내는 메신저 앱처럼 수다스럽고 쨍한 톤
+   IDEA: 모바일 앱 화면 — 검은 'Today' 카드에 오늘 상황이 한 문장으로, 추천은 쨍한 컬러 카드 더미
+   PICTURE: 장르마다 스티커처럼 테두리 진 일러스트가 붙은 컬러 카드, 큰 숫자 지표
+   COLOUR and TYPE: 따뜻한 회색 모눈 바탕(밤엔 보랏빛), 코랄·레몬·스카이·라일락·민트 카드 / Pretendard 800
+   LAYOUT: 큰 제목과 날짜 → 왼쪽 Today 카드(조건) · 오른쪽 결과 → 하단 떠 있는 내비게이션 */
+:root{color-scheme:light dark;--bg:light-dark(#e9e4dc,#160b3a);--grid:light-dark(rgba(40,30,20,.07),rgba(255,255,255,.05));--ink:light-dark(#141414,#f4f0ff);--mut:light-dark(#6d6a66,#b9aee6);--sheet:light-dark(#ffffff,#24164f);--line:light-dark(#ece8e2,#3a2a70);--blk:#111}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Pretendard,"Apple SD Gothic Neo",system-ui,sans-serif;overflow-x:clip;background-image:linear-gradient(var(--grid) 1px,transparent 1px),linear-gradient(90deg,var(--grid) 1px,transparent 1px);background-size:26px 26px;padding-bottom:110px;letter-spacing:-.01em}
+:root[data-theme=dark] body{background-color:#160b3a}
+@media (prefers-color-scheme:dark){:root:not([data-theme=light]) body{background:radial-gradient(120% 80% at 80% 100%,#4a1aa8,#160b3a 60%) fixed}}
+:root[data-theme=dark] body{background:radial-gradient(120% 80% at 80% 100%,#4a1aa8,#160b3a 60%) fixed}
+.band{padding:clamp(18px,3.5vw,40px) max(4vw,14px)}
+button,input{font:inherit;color:inherit}button{cursor:pointer}
+:focus-visible{outline:3px solid #ff5a4e;outline-offset:2px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
+<filter id="stk" x="-20%" y="-20%" width="140%" height="150%"><feMorphology in="SourceAlpha" operator="dilate" radius="3.2" result="d"/><feFlood flood-color="#fff"/><feComposite in2="d" operator="in" result="o"/><feGaussianBlur in="d" stdDeviation="2.4" result="b"/><feOffset in="b" dy="4" result="s"/><feFlood flood-color="#000" flood-opacity=".28"/><feComposite in2="s" operator="in" result="sh"/><feMerge><feMergeNode in="sh"/><feMergeNode in="o"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
+</defs></svg>
+
+<style>
+.wrap{max-width:1140px;margin:0 auto}
+.top{display:flex;align-items:flex-end;justify-content:space-between;gap:12px;margin-bottom:18px}
+.top h1{margin:0;font-size:clamp(40px,6vw,56px);font-weight:800;line-height:1;letter-spacing:-.04em}
+.date{text-align:right;font-size:14px;color:var(--mut);line-height:1.3}
+.date b{display:block;color:var(--ink);font-weight:700}
+.date b::before{content:"";display:inline-block;width:7px;height:7px;border-radius:50%;background:#ff5a4e;margin-right:6px;vertical-align:2px}
+.cols{display:grid;grid-template-columns:minmax(0,400px) minmax(0,1fr);gap:22px;align-items:start}
+@media(max-width:880px){.cols{grid-template-columns:minmax(0,1fr)}}
+.today{background:var(--blk);color:#fff;border-radius:34px;padding:8px;box-shadow:0 20px 40px -18px rgba(0,0,0,.45)}
+.say{padding:20px 18px 22px;font-size:clamp(21px,2.6vw,25px);line-height:1.42;font-weight:700;letter-spacing:-.03em;color:#8d8d8d}
+.say b{color:#fff;font-weight:800}
+.say .tk{display:inline-flex;align-items:center;gap:2px;color:#fff;font-weight:800}
+.say .tk svg{width:34px;height:34px;vertical-align:middle;margin:-6px 0}
+.say small{display:block;margin-top:12px;font-size:13px;font-weight:600;color:#8d8d8d;letter-spacing:0}
+.sheet{background:var(--sheet);color:var(--ink);border-radius:28px;padding:6px 16px}
+.f{padding:14px 0;border-bottom:1px solid var(--line)}.f:last-child{border:0}
+.lab{display:flex;justify-content:space-between;align-items:baseline;font-weight:800;font-size:15px;margin-bottom:9px}
+.lab small{font-size:13px;color:var(--mut);font-weight:600}
+.ppl{display:flex;align-items:center;gap:10px}
+.step{width:44px;height:44px;border-radius:50%;border:0;background:var(--line);font-size:22px;font-weight:700;flex:none}
+.big{font-size:44px;font-weight:800;letter-spacing:-.05em;line-height:1;min-width:1.4ch;text-align:center}
+.big small{font-size:15px;font-weight:700;margin-left:2px;letter-spacing:0;color:var(--mut)}
+.faces{display:flex;flex:1;justify-content:flex-end}
+.faces i{width:24px;height:24px;border-radius:50%;border:2px solid var(--sheet);margin-left:-7px;background:var(--c)}
+.seg{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px;background:var(--line);padding:4px;border-radius:16px}
+.seg button{min-height:40px;border:0;background:none;border-radius:12px;font-size:15px;font-weight:700;color:var(--mut)}
+.seg button[aria-pressed=true]{background:var(--sheet);color:var(--ink);box-shadow:0 2px 6px rgba(0,0,0,.12)}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.chip{min-height:38px;padding:0 12px 0 5px;border-radius:999px;border:0;background:var(--line);font-size:14px;font-weight:700;display:inline-flex;align-items:center;gap:4px}
+.chip svg{width:28px;height:28px}
+.chip[aria-pressed=true]{background:var(--c);color:var(--t)}
+.ownrow{display:flex;align-items:center;justify-content:space-between;gap:10px;font-size:15px;font-weight:700}
+.sw{position:relative;width:52px;height:32px;border-radius:99px;border:0;background:var(--line);flex:none}
+.sw::after{content:"";position:absolute;top:3px;left:3px;width:26px;height:26px;border-radius:50%;background:#fff;box-shadow:0 2px 4px rgba(0,0,0,.2);transition:transform .2s}
+.sw[aria-checked=true]{background:#3ccf7a}.sw[aria-checked=true]::after{transform:translateX(20px)}
+</style>
+<section class="band">
+ <div class="wrap">
+  <div class="top"><h1 id="h1">추천</h1><div class="date"><b id="dTop"></b><span id="dSub"></span></div></div>
+  <div class="cols">
+   <div class="today">
+    <div class="say" id="say" aria-live="polite"></div>
+    <div class="sheet">
+     <div class="f"><div class="lab">몇 명이에요?</div>
+      <div class="ppl"><button class="step" id="minus" aria-label="한 명 줄이기">−</button><span class="big" id="pplNum">4<small>명</small></span><button class="step" id="plus" aria-label="한 명 늘리기">+</button><span class="faces" id="faces" aria-hidden="true"></span></div></div>
+     <div class="f"><div class="lab">시간</div><div class="seg" data-k="time"><button data-v="30">30분</button><button data-v="60">1시간</button><button data-v="120">2시간</button><button data-v="999">넉넉히</button></div></div>
+     <div class="f"><div class="lab">머리 쓰는 정도</div><div class="seg" data-k="lvl"><button data-v="any">상관없음</button><button data-v="1">가볍게</button><button data-v="2">적당히</button><button data-v="3">본격</button></div></div>
+     <div class="f"><div class="lab">끌리는 장르 <small>여러 개 가능</small></div><div class="chips" id="tags"></div></div>
+     <div class="f ownrow"><span>선반에 있는 게임만</span><button class="sw" id="ownSw" role="switch" aria-checked="false" aria-label="선반에 있는 게임에서만 고르기"></button></div>
+    </div>
+   </div>
+
+<style>
+.res{display:flex;flex-direction:column;gap:14px}
+.hero{position:relative;border-radius:34px;padding:22px;background:var(--c);color:var(--t);overflow:hidden;min-height:420px;display:flex;flex-direction:column;box-shadow:0 20px 40px -20px rgba(0,0,0,.35)}
+.hero.in{animation:in .5s cubic-bezier(.2,1.3,.4,1)}
+@keyframes in{from{transform:translateY(24px) scale(.96) rotate(-1.5deg);opacity:0}}
+.hrow{display:flex;align-items:center;gap:8px;flex-wrap:wrap;position:relative;z-index:1}
+.pill{display:inline-flex;align-items:center;gap:4px;min-height:30px;padding:0 11px;border-radius:999px;background:rgba(255,255,255,.55);color:#141414;font-size:13px;font-weight:700}
+.pill.k{background:#141414;color:#fff}
+.art{position:absolute;right:-6px;top:30px;width:min(52%,260px);aspect-ratio:1;transform:rotate(8deg)}
+.art2{position:absolute;right:42%;top:46px;width:min(22%,104px);aspect-ratio:1;transform:rotate(-14deg)}
+.hero h2{position:relative;margin:auto 0 0;padding-top:150px;font-size:clamp(36px,5vw,54px);font-weight:800;line-height:1.02;letter-spacing:-.045em;max-width:12ch;text-wrap:balance}
+.hero .en{position:relative;font-size:14px;font-weight:600;opacity:.7;margin:6px 0 10px}
+.hero p{position:relative;margin:0 0 16px;font-size:17px;font-weight:600;max-width:34em}
+.nums{position:relative;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.num{background:rgba(255,255,255,.42);border-radius:20px;padding:10px 12px}
+.num b{font-size:clamp(30px,4vw,40px);font-weight:800;letter-spacing:-.05em;line-height:1;white-space:nowrap}
+.num b small{font-size:13px;font-weight:700;margin-left:3px;letter-spacing:0}
+.num span{display:block;font-size:13px;font-weight:700;opacity:.75;margin-top:4px}
+.why{position:relative;display:flex;flex-wrap:wrap;gap:6px;margin:12px 0 0;padding:0;list-style:none}
+.why li{font-size:13px;font-weight:700;padding:5px 10px;border-radius:999px;background:#141414;color:#fff}
+.links{position:relative;display:flex;gap:8px;margin-top:14px;flex-wrap:wrap}
+.lnk{min-height:44px;padding:0 16px;border-radius:999px;background:#fff;color:#141414;font-weight:800;font-size:15px;display:inline-flex;align-items:center;text-decoration:none;border:0}
+.stack h3{margin:6px 4px 8px;font-size:20px;font-weight:800;letter-spacing:-.03em;display:flex;justify-content:space-between;align-items:baseline}
+.stack h3 small{font-size:13px;color:var(--mut);font-weight:600}
+.alt{position:relative;display:flex;align-items:center;gap:12px;width:100%;text-align:start;border:0;border-radius:28px;padding:14px 16px 30px;background:var(--c);color:var(--t);margin-top:-18px;box-shadow:0 -6px 14px -8px rgba(0,0,0,.25);transition:transform .2s}
+.alt:first-of-type{margin-top:0}
+.alt:hover{transform:translateY(-4px)}
+.alt svg{width:58px;height:58px;flex:none}
+.alt b{display:block;font-size:18px;font-weight:800;letter-spacing:-.03em;line-height:1.2}
+.alt small{font-size:13px;font-weight:700;opacity:.7}
+.alt .go{margin-left:auto;width:32px;height:32px;border-radius:50%;background:rgba(255,255,255,.6);display:grid;place-items:center;font-weight:800;flex:none;color:#141414}
+.alts{padding-bottom:6px}
+.chat{display:flex;flex-direction:column;gap:12px}
+.bub{position:relative;border-radius:30px;padding:16px 18px;background:var(--c);color:var(--t);display:grid;grid-template-columns:64px minmax(0,1fr);gap:12px;align-items:start;animation:in .5s cubic-bezier(.2,1.3,.4,1) backwards}
+.bub::after{content:"";position:absolute;bottom:-10px;left:40px;width:26px;height:22px;background:var(--c);clip-path:polygon(0 0,100% 0,30% 100%)}
+.bub.r::after{left:auto;right:44px;clip-path:polygon(0 0,100% 0,70% 100%)}
+.bub svg{width:64px;height:64px}
+.bub .h{display:flex;align-items:baseline;gap:8px;flex-wrap:wrap}
+.bub b{font-size:19px;font-weight:800;letter-spacing:-.03em}
+.bub small{font-size:13px;font-weight:700;opacity:.7}
+.bub p{margin:3px 0 0;font-size:15px;font-weight:600}
+.bub .step-n{position:absolute;right:14px;top:14px;min-width:26px;height:26px;border-radius:99px;background:#141414;color:#fff;font-size:13px;font-weight:800;display:grid;place-items:center;padding:0 8px}
+.chathead{display:flex;justify-content:space-between;align-items:flex-end;gap:10px;margin:0 4px 4px}
+.chathead h2{margin:0;font-size:clamp(28px,4vw,38px);font-weight:800;letter-spacing:-.04em;line-height:1.05}
+.chathead span{font-size:14px;color:var(--mut);font-weight:700;white-space:nowrap}
+.empty{background:var(--sheet);border-radius:30px;padding:30px;text-align:center}
+.empty h2{margin:0 0 6px;font-size:26px;font-weight:800}
+</style>
+   <div class="res" id="res" aria-live="polite"></div>
+  </div>
+ </div>
+</section>
+
+<style>
+.shelf{display:none}
+body.v-shelf .cols{display:none}body.v-shelf .shelf{display:block}
+.fold{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,150px),1fr));gap:22px 14px;margin:8px 0 22px}
+.fd{position:relative;border:0;background:none;padding:0;text-align:start;aspect-ratio:1.15}
+.fd .back{position:absolute;inset:0;border-radius:6px 18px 18px 18px;background:var(--c);filter:brightness(.88)}
+.fd .back::before{content:"";position:absolute;left:0;top:-12px;width:46%;height:16px;border-radius:10px 10px 0 0;background:inherit}
+.fd svg{position:absolute;left:50%;top:-6px;width:62%;transform:translateX(-50%) rotate(-6deg);transition:transform .25s}
+.fd:hover svg,.fd[aria-pressed=true] svg{transform:translateX(-50%) translateY(-12px) rotate(4deg)}
+.fd .front{position:absolute;left:0;right:0;bottom:0;height:58%;border-radius:16px 16px 18px 18px;background:var(--c);color:var(--t);padding:10px 12px;display:flex;flex-direction:column;justify-content:flex-end;box-shadow:0 -4px 10px -4px rgba(0,0,0,.2)}
+.fd b{font-size:16px;font-weight:800}.fd small{font-size:12px;font-weight:700;opacity:.75}
+.fd[aria-pressed=true] .front{outline:3px solid var(--ink);outline-offset:2px}
+.tools{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px}
+.tools input{flex:1 1 220px;min-height:46px;font-size:16px;border:0;border-radius:999px;padding:0 18px;background:var(--sheet)}
+.tools button{min-height:46px;padding:0 16px;border-radius:999px;border:0;background:var(--sheet);font-weight:700}
+.list{background:var(--sheet);border-radius:28px;padding:8px 16px;display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,240px),1fr));gap:0 18px}
+.list label{display:flex;align-items:center;gap:10px;min-height:46px;font-size:15px;font-weight:600;border-bottom:1px solid var(--line);cursor:pointer}
+.list input{width:22px;height:22px;accent-color:#141414;flex:none}
+.list small{margin-left:auto;color:var(--mut);font-size:13px;white-space:nowrap}
+.note{font-size:13px;color:var(--mut);margin:14px 4px 0}
+</style>
+<section class="band shelf" style="padding-top:0">
+ <div class="wrap">
+  <div class="fold" id="fold"></div>
+  <div class="tools"><input type="search" id="q" placeholder="게임 이름으로 찾기" aria-label="게임 이름으로 찾기"><button id="onlyMine" aria-pressed="false">체크한 것만</button><button id="clearOwn">체크 모두 해제</button></div>
+  <div class="list" id="list"></div>
+  <p class="note">게임별 인원·시간·난이도는 널리 알려진 기본판 기준으로 정리한 값이에요. 확장판이나 판본에 따라 다를 수 있어요.</p>
+ </div>
+</section>
+
+<style>
+.nav{position:fixed;left:50%;bottom:max(16px,env(safe-area-inset-bottom));transform:translateX(-50%);display:flex;align-items:center;gap:4px;padding:6px;border-radius:999px;background:rgba(255,255,255,.82);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);box-shadow:0 10px 30px rgba(0,0,0,.18);z-index:9}
+:root[data-theme=dark] .nav{background:rgba(40,24,90,.85)}
+@media (prefers-color-scheme:dark){:root:not([data-theme=light]) .nav{background:rgba(40,24,90,.85)}}
+.nav button{height:48px;min-width:48px;padding:0 14px;border-radius:999px;border:0;background:none;display:flex;align-items:center;gap:6px;font-size:14px;font-weight:800;color:var(--mut)}
+.nav button svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.nav button[aria-current=true]{background:var(--ink);color:var(--bg)}
+.nav .roll{width:56px;height:56px;padding:0;justify-content:center;background:#ff5a4e;color:#fff;margin:0 2px}
+.nav .roll svg{width:26px;height:26px}
+.nav .roll:active svg{transform:rotate(90deg)}
+@media(max-width:420px){.nav button span{display:none}}
+</style>
+<nav class="nav" aria-label="보기 전환">
+ <button data-view="pick" aria-current="true"><svg viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="16" rx="4"/><circle cx="9" cy="9" r="1.2" fill="currentColor"/><circle cx="15" cy="15" r="1.2" fill="currentColor"/><circle cx="15" cy="9" r="1.2" fill="currentColor"/><circle cx="9" cy="15" r="1.2" fill="currentColor"/></svg><span>한 게임</span></button>
+ <button data-view="course"><svg viewBox="0 0 24 24"><path d="M5 18c4 0 3-6 7-6s3 6 7 6M5 6h.01M12 12h.01M19 18h.01"/><circle cx="5" cy="6" r="2"/></svg><span>코스</span></button>
+ <button class="roll" id="roll" aria-label="다시 뽑기"><svg viewBox="0 0 24 24"><path d="M20 12a8 8 0 1 1-2.3-5.6M20 4v4h-4"/></svg></button>
+ <button data-view="shelf"><svg viewBox="0 0 24 24"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg><span>선반</span></button>
+</nav>
+
+<script>
+{
+// [이름, 영문, 최소, 최대, 베스트최소, 베스트최대, 시간(분), 난이도(1~5), 나이, 장르, 한줄]
+const RAW=[
+["할리갈리","Halli Galli",2,6,3,5,15,1.0,6,"순발력 가족 파티","같은 과일이 다섯 개 보이면 종을 쳐요. 규칙 설명 1분이면 끝."],
+["루미큐브","Rummikub",2,4,3,4,45,1.8,8,"퍼즐 가족","숫자 타일로 줄과 묶음을 만들고 판을 뜯어고치는 재미."],
+["다빈치 코드","Da Vinci Code",2,4,3,4,15,1.3,8,"추리 가족","상대가 숨긴 숫자 타일을 하나씩 맞혀 나가는 추리 게임."],
+["코드네임","Codenames",4,8,4,6,15,1.3,14,"단어 파티","힌트 한 단어로 우리 팀 단어들을 한 번에 엮어 내요."],
+["딕싯","Dixit",3,6,4,6,30,1.2,8,"파티 단어","몽환적인 그림 카드에 이야기를 붙이고 서로의 마음을 맞혀요."],
+["스플렌더","Splendor",2,4,2,3,30,1.8,10,"전략 가족 카드","보석 토큰을 모아 카드를 사고 점점 굴러가는 엔진을 키워요."],
+["카탄","Catan",3,4,4,4,75,2.3,10,"전략 협상 경제","자원을 주고받고 길과 마을을 넓히는 협상 게임의 고전."],
+["티켓 투 라이드","Ticket to Ride",2,5,4,5,60,1.8,8,"가족 전략","같은 색 기차 카드를 모아 도시를 잇는 노선을 깔아요."],
+["카르카손","Carcassonne",2,5,2,3,40,1.9,7,"타일 가족","타일을 이어 붙여 성과 길을 만들고 일꾼을 올려 점수를 내요."],
+["아줄","Azul",2,4,2,3,40,1.8,8,"퍼즐 가족 타일","예쁜 타일을 골라 벽을 채우되, 남는 건 고스란히 벌점."],
+["팬데믹","Pandemic",2,4,4,4,45,2.4,8,"협력 전략","모두 한 팀이 되어 세계로 번지는 전염병을 막아요."],
+["뱅!","Bang!",4,7,5,7,40,1.6,8,"블러핑 파티 카드","보안관과 무법자로 나뉘어 서로의 정체를 의심하며 총을 쏴요."],
+["레지스탕스: 아발론","The Resistance: Avalon",5,10,7,10,30,1.8,13,"블러핑 추리 파티","원정대 속에 숨은 악의 세력을 찾아내는 정체 숨김 게임."],
+["한밤의 늑대인간","One Night Ultimate Werewolf",3,10,5,8,10,1.3,9,"블러핑 파티","밤 한 번, 토론 몇 분. 누가 늑대인간인지 투표로 가려요."],
+["쿠","Coup",2,6,4,6,15,1.4,13,"블러핑 카드","가진 척, 없는 척. 허세로 상대 영향력을 무너뜨려요."],
+["스컬","Skull",3,6,4,6,30,1.1,10,"블러핑 파티","꽃과 해골 받침대 몇 장으로 하는 순수한 눈치 싸움."],
+["러브레터","Love Letter",2,6,3,4,20,1.2,10,"블러핑 카드","카드 16장으로 하는 짧고 쫄깃한 추리와 견제."],
+["젝스님트","6 nimmt!",2,10,5,10,45,1.2,8,"카드 파티","동시에 카드를 내고, 줄의 여섯 번째가 되면 소머리를 떠안아요."],
+["저스트 원","Just One",3,7,5,7,20,1.0,8,"협력 단어 파티","모두 힌트를 하나씩 적는데, 겹친 힌트는 지워져요."],
+["텔레스트레이션","Telestrations",4,8,6,8,30,1.0,12,"파티","그림과 글로 전하는 말 전달 게임. 결과 공개가 하이라이트."],
+["위대한 달무티","The Great Dalmuti",4,8,5,8,30,1.2,8,"카드 파티","왕부터 농노까지 계급이 바뀌는 카드 버리기 게임."],
+["도블","Dobble",2,8,3,8,15,1.0,6,"순발력 가족 파티","두 카드에 딱 하나 겹치는 그림을 먼저 외쳐요."],
+["블로커스","Blokus",2,4,4,4,20,1.4,5,"퍼즐 가족","모서리끼리만 이어지게 조각을 놓는 땅따먹기."],
+["7 원더스","7 Wonders",3,7,4,7,30,2.3,10,"전략 카드","카드를 고르고 옆으로 넘기며 문명을 키워요. 인원이 많아도 빨라요."],
+["7 원더스 대결","7 Wonders Duel",2,2,2,2,30,2.2,10,"2인 전략 카드","둘이서 하는 7 원더스. 과학, 군사, 점수 세 갈래 승리."],
+["패치워크","Patchwork",2,2,2,2,30,1.6,8,"2인 퍼즐","천 조각을 사서 내 퀼트 판을 빈틈없이 채워요."],
+["로스트 시티","Lost Cities",2,2,2,2,30,1.5,10,"2인 카드","탐험에 뛰어들까 말까, 둘이서 하는 짜릿한 모험 카드."],
+["아그리콜라","Agricola",1,4,3,4,120,3.6,12,"전략 일꾼","가족을 먹여 살리며 농장을 일구는 일꾼 놓기 명작."],
+["테라포밍 마스","Terraforming Mars",1,5,3,4,120,3.3,12,"전략 카드","화성을 사람이 살 수 있는 땅으로 바꾸는 엔진 빌딩."],
+["윙스팬","Wingspan",1,5,3,4,60,2.4,10,"전략 카드","새 카드를 모아 서식지를 꾸미는, 그림이 아름다운 엔진 게임."],
+["도미니언","Dominion",2,4,2,3,30,2.4,13,"덱빌딩 카드","내 덱을 사고 다듬는 덱빌딩 장르의 시작점."],
+["킹도미노","Kingdomino",2,4,2,4,20,1.2,8,"타일 가족","도미노처럼 땅 타일을 이어 5×5 왕국을 만들어요."],
+["더 마인드","The Mind",2,4,2,4,20,1.1,8,"협력 카드","말 없이 숫자 카드를 작은 순서대로 내는 텔레파시 게임."],
+["더 크루","The Crew",2,5,4,4,20,2.0,10,"협력 카드","우주 미션을 하나씩 깨는 협력 트릭테이킹."],
+["하나비","Hanabi",2,5,3,4,25,1.7,8,"협력 카드","내 카드만 못 보는 채로 힌트를 주고받아 불꽃놀이를 완성해요."],
+["시타델","Citadels",2,8,4,6,60,2.0,10,"블러핑 카드","매 라운드 몰래 직업을 골라 도시를 짓고 서로 견제해요."],
+["마라케시","Marrakech",2,4,2,4,20,1.3,6,"가족","시장 상인을 움직여 카펫을 깔고 통행료를 받아요."],
+["우봉고","Ubongo",1,4,2,4,25,1.4,8,"퍼즐 순발력 가족","모래시계가 끝나기 전에 조각으로 판을 채우는 스피드 퍼즐."],
+["센추리: 향신료의 길","Century: Spice Road",2,5,2,4,45,1.8,8,"전략 카드","향신료를 바꾸고 불려서 주문 카드를 완성해요."],
+["클루","Clue",2,6,3,6,45,1.7,8,"추리 가족","저택 살인 사건의 범인, 흉기, 장소를 추리해요."],
+["미스테리움","Mysterium",2,7,5,7,45,1.9,10,"협력 추리","유령이 꿈 카드로만 단서를 주는 협력 추리 게임."],
+["캐스케이디아","Cascadia",1,4,2,4,45,1.8,10,"타일 퍼즐","서식지 타일과 동물 토큰을 짝지어 자연을 꾸며요."],
+["사그라다","Sagrada",1,4,2,3,40,1.9,13,"퍼즐 주사위","주사위로 스테인드글라스 창문을 규칙에 맞게 채워요."],
+["퀵스","Qwixx",2,5,3,5,15,1.1,8,"주사위 가족","남이 굴린 주사위도 내 칸에 쓸 수 있는 빠른 기록 게임."],
+["킹 오브 도쿄","King of Tokyo",2,6,4,5,30,1.5,8,"주사위 파티","괴수가 되어 도쿄를 차지하려고 주사위로 치고받아요."],
+["스시 고!","Sushi Go!",2,5,3,5,15,1.2,8,"카드 가족","회전 초밥처럼 카드를 돌리며 맛있는 조합을 모아요."],
+["쿼리도","Quoridor",2,4,2,2,15,1.6,8,"2인 퍼즐","벽을 세워 상대 길을 막고 먼저 건너편에 닿아요."],
+["브라스: 버밍엄","Brass: Birmingham",2,4,3,4,120,3.9,14,"전략 경제","산업혁명기 영국에서 운하와 철도, 공장을 키우는 경제 게임."],
+["글룸헤이븐: 사자의 턱","Gloomhaven: Jaws of the Lion",1,4,2,3,120,3.6,14,"협력 전략","카드로 행동을 짜며 던전을 깨는 캠페인 협력 게임."],
+["라스베가스","Las Vegas",2,5,4,5,30,1.2,8,"주사위 파티","카지노에 주사위를 걸고 상금을 가져가는 운과 눈치 게임."],
+["노 땡스!","No Thanks!",3,7,4,7,20,1.1,8,"카드 파티","칩을 내고 거절할까, 벌점 카드를 받을까 고민하는 게임."],
+["디셉션: 홍콩 살인사건","Deception: Murder in Hong Kong",4,12,6,10,20,1.6,14,"추리 블러핑 파티","법의학자의 단서로 수사관들 속 살인자를 찾아요."],
+["쿼클","Qwirkle",2,4,2,4,45,1.6,6,"타일 퍼즐 가족","같은 색 또는 같은 모양으로 줄을 이어 점수를 내요."],
+["푸에르토 리코","Puerto Rico",3,5,4,4,90,3.3,12,"전략 경제","역할을 골라 농장과 건물을 키우고 물건을 실어 보내요."],
+["듄: 임페리움","Dune: Imperium",1,4,3,4,90,3.0,14,"덱빌딩 전략 일꾼","덱빌딩과 일꾼 놓기를 합친 사막 행성 쟁탈전."],
+["스피릿 아일랜드","Spirit Island",1,4,2,3,120,4.0,13,"협력 전략","섬의 정령이 되어 침략자를 몰아내는 묵직한 협력 게임."],
+["캔트 스톱","Can't Stop",2,4,2,4,30,1.2,9,"주사위 가족","한 번만 더! 욕심과 멈춤 사이의 주사위 레이스."],
+["코드네임 듀엣","Codenames Duet",2,2,2,2,15,1.4,11,"2인 협력 단어","둘이 한 팀이 되어 서로의 힌트로 요원을 찾아요."],
+["웨이브렝스","Wavelength",2,12,4,8,45,1.1,14,"파티 협력","두 극단 사이 어디쯤인지, 팀원 마음의 파장을 맞혀요."],
+["카멜 업","Camel Up",3,8,4,6,30,1.5,8,"파티 주사위","엎치락뒤치락 낙타 경주에 돈을 걸어요."],
+["루트","Root",2,4,3,4,90,3.7,10,"전략 영역","숲의 세력마다 규칙이 전부 다른 비대칭 전쟁 게임."],
+["클랭크!","Clank!",2,4,4,4,60,2.2,12,"덱빌딩","덱빌딩으로 던전에 숨어들어 보물을 훔쳐 나와요."],
+["에버델","Everdell",1,4,2,3,80,2.8,13,"전략 카드 일꾼","숲속 동물 마을을 짓는 일꾼 놓기와 카드 조합."],
+["젠가","Jenga",2,8,2,6,15,1.0,6,"순발력 가족 파티","한 칸씩 빼서 위로 쌓는, 누구나 아는 손떨림 게임."],
+["펭귄 파티","Penguin Party",2,6,4,6,15,1.1,6,"카드 가족","펭귄 카드를 피라미드로 쌓는 짧은 카드 게임."],
+// ---- 추가 목록 ----
+["우노","UNO",2,10,4,6,30,1.1,7,"카드 가족 파티","색이나 숫자를 맞춰 내고, 한 장 남으면 우노!"],
+["스카우트","SCOUT",2,5,4,5,20,1.4,9,"카드 파티","손패 순서를 못 바꾸는 독특한 클라이밍 카드 게임."],
+["플립 7","Flip 7",3,18,4,8,20,1.0,8,"카드 파티","한 장 더 뒤집을까? 같은 숫자 나오면 그 판은 꽝."],
+["스카이조","Skyjo",2,8,3,6,30,1.1,8,"카드 가족","뒤집힌 카드를 바꿔 가며 내 점수를 최대한 낮춰요."],
+["코요테","Coyote",2,10,5,8,20,1.2,10,"블러핑 파티","내 카드만 안 보이는 채로 합계를 부르는 허세 경매."],
+["타코 캣 고트 치즈 피자","Taco Cat Goat Cheese Pizza",3,8,4,8,10,1.0,8,"순발력 파티","단어를 외치며 카드를 내다 맞으면 손바닥으로 탁!"],
+["익스플로딩 키튼","Exploding Kittens",2,5,3,5,15,1.1,7,"카드 파티","폭탄 고양이를 뽑으면 끝. 해제 카드로 버티며 떠넘겨요."],
+["라이어스 다이스","Liar's Dice",2,6,4,6,30,1.2,8,"블러핑 주사위","컵 속 주사위를 숨기고 개수를 부르는 거짓말 경매."],
+["인사이더","Insider",4,8,5,8,15,1.2,9,"단어 블러핑 파티","스무고개로 정답을 맞히되, 답을 아는 내부자를 찾아요."],
+["스파이폴","Spyfall",3,8,5,8,15,1.3,12,"블러핑 추리 파티","장소를 모르는 스파이 한 명을 질문으로 찾아내요."],
+["크로스 클루","Cross Clues",2,6,3,6,20,1.0,7,"협력 단어","두 단어의 교차점에 있는 단어를 한 단어 힌트로 전해요."],
+["소 클로버!","So Clover!",3,6,4,6,30,1.3,10,"협력 단어","네잎클로버 판에 힌트를 적고 다 같이 단어 짝을 맞혀요."],
+["컨셉","Concept",4,12,6,8,40,1.5,10,"단어 파티","아이콘 판에 표시만 해서 단어를 설명하는 그림 퀴즈."],
+["히트스터","Hitster",2,10,4,8,30,1.0,16,"파티","노래를 듣고 발매 연도 순서에 맞게 끼워 넣어요."],
+["코드네임 픽처스","Codenames: Pictures",2,8,4,8,15,1.2,10,"파티 단어","단어 대신 그림 카드로 하는 코드네임."],
+["바퀴벌레 포커","Cockroach Poker",2,6,4,6,20,1.2,8,"블러핑 카드 파티","이 카드 파리야. 진짜일까? 떠넘기는 허세 게임."],
+["정글 스피드","Jungle Speed",3,8,4,8,15,1.1,7,"순발력 파티","같은 무늬가 뜨면 가운데 토템을 먼저 낚아채요."],
+["세트","SET",1,20,2,4,30,1.7,6,"순발력 퍼즐","색·모양·개수·무늬 규칙에 맞는 세 장을 먼저 찾아요."],
+["루핑 루이","Looping Louie",2,4,4,4,10,1.0,4,"순발력 가족 파티","빙빙 도는 비행기를 튕겨 내 닭을 지켜요."],
+["해저 탐험","Deep Sea Adventure",2,6,4,6,30,1.2,8,"가족 파티","산소 하나를 나눠 쓰며 더 깊이 보물을 주우러 가요."],
+["7 원더스 아키텍트","7 Wonders Architects",2,7,4,7,25,1.4,8,"가족 카드","카드를 뒤집어 가져가며 내 불가사의를 먼저 완성해요."],
+["더 게임","The Game",1,5,2,3,20,1.1,8,"협력 카드","1부터 100까지 카드를 오름·내림 네 줄에 모두 내려놓아요."],
+["매직 메이즈","Magic Maze",1,8,3,5,15,1.7,8,"협력 순발력","각자 한 방향만 움직일 수 있는 말 없는 실시간 협력."],
+["이스케이프: 저주받은 사원","Escape: The Curse of the Temple",1,5,3,5,10,1.6,8,"협력 순발력 주사위","10분 사운드트랙 동안 주사위를 미친 듯 굴려 탈출해요."],
+["언락!","Unlock!",1,6,2,4,60,2.0,10,"협력 퍼즐 추리","카드와 앱으로 즐기는 방탈출 게임."],
+["EXIT 방탈출 게임","EXIT: The Game",1,4,2,4,90,2.0,12,"협력 퍼즐 추리","상자 속 소품을 찢고 접어 가며 푸는 일회용 방탈출."],
+["셜록 홈즈 컨설팅 디텍티브","Sherlock Holmes Consulting Detective",1,8,1,4,90,2.7,14,"협력 추리","런던 곳곳을 탐문하며 홈즈보다 빨리 사건을 풀어요."],
+["크로니클스 오브 크라임","Chronicles of Crime",1,4,2,3,90,2.3,12,"협력 추리","앱으로 현장을 둘러보고 증거를 스캔하는 수사 게임."],
+["마이크로 매크로: 크라임 시티","MicroMacro: Crime City",1,4,2,4,30,1.2,12,"협력 추리","거대한 흑백 도시 지도에서 사건의 흔적을 찾아요."],
+["스코틀랜드 야드","Scotland Yard",2,6,4,6,45,1.9,10,"추리 가족","런던을 도망 다니는 미스터 X를 형사들이 함께 쫓아요."],
+["미스터 잭","Mr. Jack",2,2,2,2,30,2.3,9,"2인 추리 블러핑","형사와 잭으로 나뉘어 안개 낀 거리에서 정체를 숨겨요."],
+["블러드 온 더 클락타워","Blood on the Clocktower",5,20,8,15,90,2.4,13,"블러핑 추리 파티","진행자가 이끄는 마을, 거짓 정보 속에서 악마를 찾아요."],
+["언덕 위 저택의 배신","Betrayal at House on the Hill",3,6,4,6,60,2.4,12,"협력 추리","저택을 탐험하다 누군가 배신자로 돌변하는 공포 게임."],
+["부루마블","Blue Marble",2,4,4,4,90,1.3,8,"가족 경제","세계 도시를 사고 건물을 올려 통행료를 받아요."],
+["모노폴리","Monopoly",2,8,4,5,120,1.6,8,"가족 경제 협상","땅을 사고 거래해서 상대를 파산시키는 고전."],
+["인생게임","The Game of Life",2,4,3,4,60,1.1,8,"가족","룰렛을 돌려 취업, 결혼, 집 사기까지 인생을 달려요."],
+["알함브라","Alhambra",2,6,3,4,60,2.1,8,"타일 가족 전략","네 가지 화폐로 건물 타일을 사서 궁전을 넓혀요."],
+["스톤 에이지","Stone Age",2,4,4,4,90,2.5,10,"전략 일꾼 주사위","원시 부족을 보내 사냥하고 오두막을 짓는 일꾼 놓기 입문작."],
+["스몰 월드","Small World",2,5,4,5,80,2.3,8,"전략 영역","종족과 능력을 짝지어 좁은 땅을 차지하고 사라지게 해요."],
+["리스크","Risk",2,6,3,5,120,2.1,10,"전략 영역","세계 지도 위에서 주사위로 전쟁하는 정복 게임."],
+["로보 랠리","Robo Rally",2,6,4,6,90,2.4,12,"전략 파티","프로그램 카드를 미리 짜 두고 로봇이 엉망으로 달려가요."],
+["체스","Chess",2,2,2,2,45,3.7,6,"2인 전략","말 여섯 종류로 겨루는 두뇌 게임의 원조."],
+["산토리니","Santorini",2,4,2,2,20,1.7,8,"2인 퍼즐 전략","건물을 한 층씩 올리고 먼저 3층에 오르면 승리."],
+["하이브","Hive",2,2,2,2,20,2.3,9,"2인 퍼즐 전략","판 없이 곤충 타일로 상대 여왕벌을 둘러싸요."],
+["콰르토","Quarto",2,2,2,2,15,1.9,6,"2인 퍼즐","내가 고른 말을 상대가 놓는, 네 줄 맞추기."],
+["크로키놀","Crokinole",2,4,2,4,30,1.3,8,"순발력 가족","나무판 위 원반을 손가락으로 튕겨 가운데를 노려요."],
+["레일로드 잉크","Railroad Ink",1,6,1,6,30,1.7,8,"퍼즐 주사위","주사위로 나온 길을 그려 넣어 출구끼리 이어요."],
+["웰컴 투","Welcome To...",1,12,2,6,25,1.8,10,"퍼즐","집 번호를 적어 가며 동네를 꾸미는 플립 앤 라이트."],
+["소 클레버","That's Pretty Clever!",1,4,1,4,30,1.9,8,"주사위 퍼즐","주사위를 고를 때마다 연쇄 보너스가 터지는 기록 게임."],
+["쟈이푸르","Jaipur",2,2,2,2,30,1.5,12,"2인 카드 경제","낙타를 몰고 물건을 모아 비싸게 팔아요."],
+["하나미코지","Hanamikoji",2,2,2,2,15,1.7,10,"2인 카드","게이샤의 마음을 얻으려 카드 나누기로 수 싸움해요."],
+["스플렌더 대결","Splendor Duel",2,2,2,2,30,2.0,10,"2인 전략","둘이서 더 치열하게 하는 스플렌더."],
+["스타 렐름","Star Realms",2,2,2,2,20,1.9,12,"2인 덱빌딩","우주 함대를 사들이며 서로를 공격하는 덱빌딩."],
+["엘도라도를 찾아서","The Quest for El Dorado",2,4,3,4,60,1.9,10,"덱빌딩 가족","정글을 헤치고 황금 도시로 먼저 달려가는 덱빌딩 레이스."],
+["다이스 포지","Dice Forge",2,4,2,4,45,2.0,10,"주사위 전략","주사위 면을 직접 갈아 끼워 나만의 주사위를 만들어요."],
+["이스탄불","Istanbul",2,5,3,4,60,2.6,10,"전략 경제","상인과 조수를 이끌고 시장을 돌며 루비를 모아요."],
+["히트: 페달 투 더 메탈","Heat: Pedal to the Metal",1,6,4,6,60,2.2,10,"전략 카드","엔진 열을 관리하며 코너를 도는 레이싱 게임."],
+["포레스트 셔플","Forest Shuffle",2,5,2,3,60,2.2,10,"카드 전략","나무 카드 둘레에 동물과 식물을 붙여 숲을 키워요."],
+["레이스 포 더 갤럭시","Race for the Galaxy",2,4,2,2,45,3.0,12,"카드 전략","아이콘 가득한 카드로 은하 제국을 빠르게 키워요."],
+["그랜드 오스트리아 호텔","Grand Austria Hotel",2,4,2,3,90,3.2,12,"전략 주사위","손님을 받고 방을 준비하며 빈의 호텔을 운영해요."],
+["콘코디아","Concordia",2,5,4,4,100,3.0,13,"전략 경제","카드 한 장씩 내며 로마 지중해 무역망을 넓혀요."],
+["파워 그리드","Power Grid",2,6,4,5,120,3.3,12,"경제 전략","발전소를 경매로 사고 연료를 사서 도시에 전기를 대요."],
+["오를레앙","Orléans",2,4,3,4,90,3.0,12,"전략 일꾼","주머니에서 일꾼을 뽑아 쓰는 백빌딩 일꾼 게임."],
+["마르코 폴로의 여행","The Voyages of Marco Polo",2,4,3,4,100,3.2,12,"전략 주사위","주사위 일꾼으로 실크로드를 여행하며 계약을 채워요."],
+["와이너리의 한 해","Viticulture",1,6,3,5,90,2.9,13,"전략 일꾼","포도를 심고 와인을 빚어 주문을 채우는 와이너리 경영."],
+["사이쓰","Scythe",1,5,4,4,115,3.4,14,"전략 영역","거대 메카가 서 있는 대체 역사 유럽에서 세력을 키워요."],
+["블러드 레이지","Blood Rage",2,4,4,4,90,2.9,14,"전략 영역","카드 드래프트로 바이킹 씨족을 키우고 라그나로크를 맞아요."],
+["카베르나","Caverna",1,7,3,4,150,3.8,12,"전략 일꾼","난쟁이 가족이 동굴을 파고 숲을 개간하는 일꾼 놓기."],
+["테라 미스티카","Terra Mystica",2,5,4,4,120,3.9,12,"전략 영역","종족마다 다른 능력으로 땅을 바꾸며 영역을 넓혀요."],
+["가이아 프로젝트","Gaia Project",1,4,3,4,150,4.4,14,"전략","우주판 테라 미스티카. 행성을 개척하는 묵직한 전략."],
+["아크 노바","Ark Nova",1,4,2,3,150,3.7,14,"전략 카드","동물원을 짓고 동물을 들여오며 보전 사업을 펼쳐요."],
+["쓰루 디 에이지스","Through the Ages",2,4,3,3,180,4.4,14,"전략 카드","고대부터 현대까지 문명을 키우는 대작 카드 게임."],
+["팬데믹 레거시: 시즌 1","Pandemic Legacy: Season 1",2,4,2,4,60,2.8,13,"협력 전략","1년 동안 이어지는 캠페인. 판이 바뀌고 카드가 찢겨요."],
+["아컴 호러 카드 게임","Arkham Horror: The Card Game",1,2,1,2,120,3.5,14,"협력 덱빌딩 추리","내 덱을 짜서 공포 시나리오를 헤쳐 나가는 협력 카드 게임."],
+["마블 챔피언스","Marvel Champions",1,4,1,2,90,2.9,14,"협력 카드","히어로 덱을 들고 함께 악당을 막는 협력 카드 게임."]
+];
+const GAMES=RAW.map((r,i)=>({id:i,ko:r[0],en:r[1],min:r[2],max:r[3],bl:r[4],bh:r[5],time:r[6],w:r[7],age:r[8],tags:r[9].split(' '),blurb:r[10]}));
+const TAGS=["파티","블러핑","추리","협력","전략","가족","퍼즐","카드","주사위","타일","덱빌딩","단어","순발력","협상","경제","일꾼","영역","2인"];
+const PAL=[["#ff5a4e","#141414"],["#ffd400","#141414"],["#ff9a1f","#141414"],["#3b8cff","#fff"],["#b79cff","#141414"],["#3ccf7a","#141414"],["#ff8fc8","#141414"],["#ffb3a7","#141414"],["#8fd3ff","#141414"],["#d4f25c","#141414"]];
+const TCOL={파티:0,블러핑:4,추리:3,협력:5,전략:2,가족:1,퍼즐:8,카드:6,주사위:0,타일:9,덱빌딩:7,단어:3,순발력:1,협상:2,경제:9,일꾼:7,영역:4,"2인":6};
+const $=id=>document.getElementById(id);
+const lvlOf=w=>w<1.8?1:w<2.8?2:3,LV=['','가벼움','적당함','본격'];
+function hash(s){let h=2166136261;for(const c of s)h=Math.imul(h^c.charCodeAt(0),16777619);return h>>>0}
+const colOf=g=>PAL[hash(g.en)%PAL.length];
+
+// stickers
+const S={
+ die:`<rect x="18" y="18" width="64" height="64" rx="14" fill="#fff" transform="rotate(-12 50 50)"/><g fill="#141414" transform="rotate(-12 50 50)"><circle cx="34" cy="34" r="6"/><circle cx="50" cy="50" r="6"/><circle cx="66" cy="66" r="6"/><circle cx="66" cy="34" r="6"/><circle cx="34" cy="66" r="6"/></g>`,
+ cards:`<rect x="20" y="22" width="42" height="58" rx="7" fill="#3b8cff" transform="rotate(-16 41 51)"/><rect x="38" y="20" width="42" height="58" rx="7" fill="#ff5a4e" transform="rotate(10 59 49)"/><path d="M60 40c4-6 13-2 9 5l-9 9-9-9c-4-7 5-11 9-5z" fill="#fff" transform="rotate(10 59 49)"/>`,
+ meeple:`<path d="M50 14a12 12 0 0 1 12 12c0 4-1.6 7-4 9l18 8c3 1.5 3 6-.6 7l-10 2.4 7.6 19c1 2.4-.8 5.6-3.6 5.6H58l-8-15.6L42 87H31c-2.8 0-4.6-3.2-3.6-5.6L35 62l-10-2.4c-3.6-1-3.6-5.5-.6-7l18-8c-2.4-2-4-5-4-9a12 12 0 0 1 12-12z" fill="#ffd400"/>`,
+ mag:`<circle cx="44" cy="42" r="22" fill="#cfe9ff" stroke="#141414" stroke-width="9"/><path d="M60 58l20 20" stroke="#141414" stroke-width="12" stroke-linecap="round"/><circle cx="37" cy="35" r="6" fill="#fff"/>`,
+ mask:`<path d="M10 40Q50 22 90 40Q90 72 66 70Q56 64 50 64Q44 64 34 70Q10 72 10 40Z" fill="#141414"/><ellipse cx="33" cy="49" rx="9" ry="6" fill="#fff"/><ellipse cx="67" cy="49" rx="9" ry="6" fill="#fff"/>`,
+ puzzle:`<path d="M22 30h18a8 8 0 1 1 16 0h18v18a8 8 0 1 1 0 16v18H56a8 8 0 1 0-16 0H22V64a8 8 0 1 0 0-16z" fill="#3ccf7a"/>`,
+ castle:`<path d="M20 84V36h10v8h8v-8h10v8h4v-8h10v8h8v-8h10v48H58V66a8 8 0 0 0-16 0v18z" fill="#b79cff"/><path d="M44 14l14 6-14 6z" fill="#ff5a4e"/><path d="M44 14v26" stroke="#141414" stroke-width="3"/>`,
+ house:`<path d="M16 48L50 18l34 30v36H16z" fill="#ff9a1f"/><rect x="42" y="58" width="16" height="26" rx="3" fill="#141414"/><rect x="24" y="54" width="12" height="12" rx="2" fill="#fff"/>`,
+ bubble:`<path d="M16 22h68a8 8 0 0 1 8 8v34a8 8 0 0 1-8 8H44l-18 14 2-14H16a8 8 0 0 1-8-8V30a8 8 0 0 1 8-8z" fill="#fff"/><g fill="#141414"><circle cx="32" cy="47" r="6"/><circle cx="50" cy="47" r="6"/><circle cx="68" cy="47" r="6"/></g>`,
+ bolt:`<path d="M56 8L20 56h24l-8 36 40-52H52z" fill="#ffd400"/>`,
+ coin:`<circle cx="50" cy="50" r="34" fill="#ffc21a"/><circle cx="50" cy="50" r="24" fill="none" stroke="#e09a00" stroke-width="5"/><path d="M50 34v32M42 40h12a6 6 0 0 1 0 12H46a6 6 0 0 0 0 12h12" stroke="#a86b00" stroke-width="5" fill="none" stroke-linecap="round"/>`,
+ hex:`<path d="M30 20l16 9v18l-16 9-16-9V29z" fill="#3ccf7a"/><path d="M62 20l16 9v18l-16 9-16-9V29z" fill="#3b8cff"/><path d="M46 47l16 9v18l-16 9-16-9V56z" fill="#ffd400"/>`,
+ heart:`<path d="M50 84L18 52C6 40 14 16 32 18c8 1 14 6 18 12 4-6 10-11 18-12 18-2 26 22 14 34z" fill="#ff5a4e"/><ellipse cx="32" cy="34" rx="7" ry="5" fill="#fff" opacity=".7"/>`,
+ flag:`<path d="M30 88V14" stroke="#141414" stroke-width="7" stroke-linecap="round"/><path d="M33 16h44l-10 16 10 16H33z" fill="#ff5a4e"/>`,
+ star:`<path d="M50 10l10 26 28 2-22 18 8 28-24-16-24 16 8-28-22-18 28-2z" fill="#ff8fc8"/><circle cx="16" cy="20" r="5" fill="#3b8cff"/><circle cx="86" cy="80" r="5" fill="#ffd400"/>`,
+ duo:`<circle cx="36" cy="50" r="24" fill="#ff5a4e"/><circle cx="64" cy="50" r="24" fill="#3b8cff" opacity=".9"/>`,
+ stack:`<rect x="22" y="44" width="56" height="40" rx="7" fill="#b79cff"/><rect x="26" y="32" width="48" height="14" rx="5" fill="#ffd400"/><rect x="30" y="20" width="40" height="14" rx="5" fill="#ff5a4e"/>`
+};
+const TS={파티:"star",블러핑:"mask",추리:"mag",협력:"heart",전략:"castle",가족:"house",퍼즐:"puzzle",카드:"cards",주사위:"die",타일:"hex",덱빌딩:"stack",단어:"bubble",순발력:"bolt",협상:"coin",경제:"coin",일꾼:"meeple",영역:"flag","2인":"duo"};
+const stk=(tag,cls='')=>`<svg viewBox="0 0 100 100" class="${cls}" aria-hidden="true"><g filter="url(#stk)">${S[TS[tag]||'meeple']}</g></svg>`;
+
+let st={n:4,time:'60',lvl:'any',tags:[],ownOnly:false},owned=new Set(),seen=[],view='pick',folder=null,mineOnly=false;
+try{const s=JSON.parse(localStorage.getItem('bgPick')||'{}');if(s.st)st={...st,...s.st,tags:(s.st.tags||[]).filter(t=>TAGS.includes(t))};if(s.owned)owned=new Set(s.owned.filter(i=>GAMES[i]));if(s.view)view=s.view}catch(e){}
+const save=()=>{try{localStorage.setItem('bgPick',JSON.stringify({st,owned:[...owned],view}))}catch(e){}};
+
+// date
+{const d=new Date(),W='일월화수목금토';$('dTop').textContent=`${d.getMonth()+1}월 ${d.getDate()}일`;$('dSub').textContent=W[d.getDay()]+'요일'}
+
+// controls
+$('tags').innerHTML=TAGS.map(t=>{const[c,tx]=PAL[TCOL[t]];return`<button class="chip" data-t="${t}" style="--c:${c};--t:${tx}" aria-pressed="false">${stk(t)}${t}</button>`}).join('');
+const tLabel={30:'30분 안에',60:'1시간 안에',120:'2시간 안에',999:'시간 넉넉하게'};
+const lLabel={any:'',1:'가볍게',2:'적당히 머리 쓰며',3:'제대로 머리 쓰며'};
+function paint(){
+  $('pplNum').innerHTML=`${st.n}<small>명</small>`;
+  $('faces').innerHTML=Array.from({length:Math.min(st.n,8)},(_,i)=>`<i style="--c:${PAL[i%PAL.length][0]}"></i>`).join('');
+  document.querySelectorAll('.seg').forEach(sg=>sg.querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed',st[sg.dataset.k]===b.dataset.v)));
+  document.querySelectorAll('.chip').forEach(b=>b.setAttribute('aria-pressed',st.tags.includes(b.dataset.t)));
+  $('ownSw').setAttribute('aria-checked',st.ownOnly);
+  const who=st.n===1?'<b>혼자서</b>':`<span class="tk">${stk('일꾼')}<b>${st.n}명</b></span>이서`;
+  const tg=st.tags.length?st.tags.slice(0,3).map(t=>`<span class="tk">${stk(t)}<b>${t}</b></span>`).join(' ')+(st.tags.length>3?` 외 ${st.tags.length-3}개`:'')+' 게임':'<b>아무 게임이나</b>';
+  $('say').innerHTML=`안녕하세요! 오늘은 ${who} <b style="white-space:nowrap">${tLabel[st.time]}</b>${st.lvl!=='any'?` <b>${lLabel[st.lvl]}</b>`:''} ${tg} 해볼까요?<small>${st.ownOnly&&owned.size?`선반에 있는 ${owned.size}개 중에서 골라요`:`게임 ${GAMES.length}개 중에서 골라요`}</small>`;
+  document.querySelectorAll('.nav [data-view]').forEach(b=>b.setAttribute('aria-current',b.dataset.view===view));
+  document.body.classList.toggle('v-shelf',view==='shelf');
+  $('h1').textContent=view==='shelf'?'선반':view==='course'?'코스':'추천';
+}
+const changed=()=>{seen=[];paint();save();if(view!=='shelf')recommend(true)};
+$('minus').onclick=()=>{if(st.n>1){st.n--;changed()}};
+$('plus').onclick=()=>{if(st.n<20){st.n++;changed()}};
+document.querySelectorAll('.seg').forEach(sg=>sg.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;st[sg.dataset.k]=b.dataset.v;changed()}));
+$('tags').addEventListener('click',e=>{const b=e.target.closest('.chip');if(!b)return;const t=b.dataset.t;st.tags=st.tags.includes(t)?st.tags.filter(x=>x!==t):[...st.tags,t];changed()});
+$('ownSw').onclick=()=>{st.ownOnly=!st.ownOnly;if(st.ownOnly&&!owned.size){view='shelf';paint();save();renderShelf();return}changed()};
+document.querySelectorAll('.nav [data-view]').forEach(b=>b.onclick=()=>{view=b.dataset.view;paint();save();if(view==='shelf')renderShelf();else recommend(true);scrollTo({top:0,behavior:'smooth'})});
+$('roll').onclick=()=>{if(view==='shelf'){view='pick';paint();save()}recommend(false);scrollTo({top:0,behavior:'smooth'})};
+
+// scoring
+const pool=()=>GAMES.filter(g=>!(st.ownOnly&&owned.size)||owned.has(g.id));
+function score(g,cap){
+  if(st.n<g.min||st.n>g.max)return null;
+  if(g.time>cap*1.3)return null;
+  const why=[];let s=0;
+  if(st.n>=g.bl&&st.n<=g.bh){s+=3;why.push(`${st.n}명일 때 제일 재밌어요`)}else s+=1;
+  if(g.time<=cap){s+=2;if(+st.time<999)why.push(tLabel[st.time].replace(' 안에',' 안에 끝나요'))}
+  if(st.lvl!=='any'){const d=Math.abs(lvlOf(g.w)-+st.lvl);s+=d===0?3:d===1?0:-3;if(d===0)why.push(`${LV[lvlOf(g.w)]} 난이도`)}
+  if(st.tags.length){const m=g.tags.filter(t=>st.tags.includes(t));s+=m.length*3;if(m.length)why.push(m.join('·')+' 장르');else s-=4}
+  if(seen.includes(g.id))s-=6;
+  if(owned.has(g.id))why.push('우리 선반에 있어요');
+  return{g,s:s+Math.random()*1.6,why};
+}
+const ranked=cap=>pool().map(g=>score(g,cap)).filter(Boolean).sort((a,b)=>b.s-a.s);
+
+// render
+const pl=g=>g.min===g.max?`${g.min}`:`${g.min}–${g.max}`;
+const link=g=>`https://www.google.com/search?q=${encodeURIComponent('site:boardlife.co.kr '+g.ko)}`;
+const sty=g=>{const[c,t]=colOf(g);return`--c:${c};--t:${t}`};
+function hero(r,label){
+  const g=r.g;
+  return `<article class="hero in" style="${sty(g)}">
+   ${stk(g.tags[0],'art')}${g.tags[1]?stk(g.tags[1],'art2'):''}
+   <div class="hrow"><span class="pill k">${label}</span>${g.tags.map(t=>`<span class="pill">${t}</span>`).join('')}</div>
+   <h2>${g.ko}</h2><div class="en">${g.en}</div>
+   <p>${g.blurb}</p>
+   <div class="nums">
+    <div class="num"><b>${pl(g)}<small>명</small></b><span>베스트 ${g.bl===g.bh?g.bl:g.bl+'–'+g.bh}명</span></div>
+    <div class="num"><b>${g.time}<small>분</small></b><span>플레이 시간</span></div>
+    <div class="num"><b>${g.w.toFixed(1)}<small>/5</small></b><span>난이도 ${LV[lvlOf(g.w)]} · ${g.age}세+</span></div>
+   </div>
+   ${r.why.length?`<ul class="why">${r.why.map(w=>`<li>${w}</li>`).join('')}</ul>`:''}
+   <div class="links"><a class="lnk" href="${link(g)}" target="_blank" rel="noopener">보드라이프에서 찾기 ↗</a></div>
+  </article>`;
+}
+const altBtn=g=>`<button class="alt" data-id="${g.id}" style="${sty(g)}">${stk(g.tags[0])}<span><b>${g.ko}</b><small>${pl(g)}명 · ${g.time}분 · ${LV[lvlOf(g.w)]}</small></span><span class="go" aria-hidden="true">↗</span></button>`;
+function empty(){$('res').innerHTML=`<div class="empty"><h2>딱 맞는 게임이 없어요</h2><p>${st.ownOnly&&owned.size?'선반에 체크한 게임 중엔 조건에 맞는 게 없어요. 스위치를 끄거나 ':''}시간을 늘리거나 장르를 줄여 보세요.</p></div>`}
+function recommend(fresh,forced){
+  const cap=+st.time;
+  if(view==='course')return course(cap);
+  const list=ranked(cap);if(!list.length)return empty();
+  const pick=forced?(score(forced,999)||{g:forced,why:[]}):list[0];
+  seen.push(pick.g.id);seen=seen.slice(-10);
+  const alts=list.filter(r=>r.g!==pick.g).slice(0,4);
+  $('res').innerHTML=hero(pick,forced?'골라 본 게임':fresh?'오늘의 추천':'이건 어때요?')+(alts.length?`<div class="stack"><h3>이것도 괜찮아요 <small>눌러서 크게 보기</small></h3><div class="alts">${alts.map(r=>altBtn(r.g)).join('')}</div></div>`:'');
+  document.querySelectorAll('.alt').forEach(b=>b.onclick=()=>{recommend(false,GAMES[+b.dataset.id]);$('res').scrollIntoView({behavior:'smooth',block:'start'})});
+}
+function course(cap){
+  const total=cap>=999?180:cap;
+  const mainList=ranked(Math.max(30,total*.65));if(!mainList.length)return empty();
+  const main=(st.lvl==='any'?mainList.find(r=>lvlOf(r.g.w)>=2&&r.g.time>=30):null)||mainList[0];
+  let left=total-main.g.time;
+  const light=pool().filter(g=>g!==main.g&&g.time<=25&&g.w<1.8&&st.n>=g.min&&st.n<=g.max)
+   .map(g=>({g,s:(st.n>=g.bl&&st.n<=g.bh?2:0)+g.tags.filter(t=>st.tags.includes(t)).length*2+(seen.includes(g.id)?-5:0)+Math.random()*2})).sort((a,b)=>b.s-a.s);
+  const legs=[];
+  const warm=light.find(r=>r.g.time<=left&&r.g.tags.some(t=>['순발력','파티','가족','카드'].includes(t)));
+  if(warm){legs.push(['워밍업',warm.g,'손 풀기용 짧은 한 판.']);left-=warm.g.time}
+  legs.push(['메인',main.g,'']);
+  const fin=light.find(r=>r.g!==warm?.g&&r.g.time<=left&&r.g.tags.some(t=>['파티','블러핑','단어','협력'].includes(t)))||light.find(r=>r.g!==warm?.g&&r.g.time<=left);
+  if(fin)legs.push(['마무리',fin.g,'웃으면서 끝내는 한 판.']);
+  for(const l of legs)seen.push(l[1].id);seen=seen.slice(-12);
+  const sum=legs.reduce((a,l)=>a+l[1].time,0);
+  $('res').innerHTML=`<div class="chathead"><h2>${st.n===1?'혼자':st.n+'명'}을 위한 오늘의 코스</h2><span>${legs.length}게임 · 약 ${sum}분</span></div><div class="chat">${legs.map(([w,g,d],i)=>`<div class="bub${i%2?' r':''}" style="${sty(g)};animation-delay:${i*.08}s">${stk(g.tags[0])}<div><div class="h"><b>${g.ko}</b><small>${pl(g)}명 · ${g.time}분 · ${LV[lvlOf(g.w)]}</small></div><p>${d?d+' ':''}${g.blurb}</p></div><span class="step-n">${w}</span></div>`).join('')}</div>`;
+}
+
+// shelf
+function renderShelf(){
+  $('fold').innerHTML=TAGS.map(t=>{const all=GAMES.filter(g=>g.tags.includes(t)),o=all.filter(g=>owned.has(g.id)).length;const[c,tx]=PAL[TCOL[t]];
+   return`<button class="fd" data-t="${t}" style="--c:${c};--t:${tx}" aria-pressed="${folder===t}"><span class="back"></span>${stk(t)}<span class="front"><b>${t}</b><small>${all.length}개${o?` · 보유 ${o}`:''}</small></span></button>`}).join('');
+  renderList();
+}
+function renderList(){
+  const q=$('q').value.trim().toLowerCase();
+  const L=GAMES.filter(g=>(!folder||g.tags.includes(folder))&&(!mineOnly||owned.has(g.id))&&(!q||g.ko.toLowerCase().includes(q)||g.en.toLowerCase().includes(q))).sort((a,b)=>a.ko.localeCompare(b.ko,'ko'));
+  $('list').innerHTML=L.map(g=>`<label><input type="checkbox" data-id="${g.id}" ${owned.has(g.id)?'checked':''}>${g.ko}<small>${pl(g)}명 · ${g.time}분</small></label>`).join('')||'<p>조건에 맞는 게임이 없어요.</p>';
+}
+$('fold').addEventListener('click',e=>{const b=e.target.closest('.fd');if(!b)return;folder=folder===b.dataset.t?null:b.dataset.t;renderShelf()});
+$('q').oninput=renderList;
+$('onlyMine').onclick=e=>{mineOnly=!mineOnly;e.currentTarget.setAttribute('aria-pressed',mineOnly);e.currentTarget.textContent=mineOnly?'전체 보기':'체크한 것만';renderList()};
+$('list').addEventListener('change',e=>{const id=+e.target.dataset.id;e.target.checked?owned.add(id):owned.delete(id);save();paint();renderShelf()});
+$('clearOwn').onclick=()=>{owned.clear();save();paint();renderShelf()};
+
+paint();if(view==='shelf')renderShelf();else recommend(true);
+}
+</script>
+</body>
+</html>
